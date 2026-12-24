@@ -10,14 +10,11 @@ echo Source Drive      : J:\Videos (Samsung 870 EVO 4TB SSD)
 echo Destination Drive : F:\Videos\Archive (WD My Book 18TB External HDD)
 echo.
 echo Purpose:
-echo   Transfers completed footage to F:
+echo   Copies the folders listed in tools\archive-folders.local.txt to F:
 echo   using multi-threaded Robocopy with file-by-file verification.
 echo   Originals are deleted only if you confirm and every file's SHA-256 matches.
 echo.
-echo Preserved on J: (Untouched):
-echo   - (folder name removed)
-echo   - (folder name removed)
-echo   - (folder name removed)
+echo Folders not in that list are left untouched on J:.
 echo.
 echo ================================================================================
 echo.

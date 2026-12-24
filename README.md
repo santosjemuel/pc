@@ -59,6 +59,7 @@ pc/
 ├── archive-videos-to-f.cmd                     # Multi-threaded verified video archive offloader (J: -> F:)
 ├── pom.xml                                     # Project metadata, dependencies, and plugins
 ├── tools/
+│   ├── archive-folders.local.txt               # Your folders to archive, one per line (not in Git)
 │   ├── get_maven.ps1                           # Downloads and verifies Maven on first use
 │   └── apache-maven-3.9.9/                     # Local Maven copy (downloaded, not in Git)
 └── src/main/java/com/pcscanner/

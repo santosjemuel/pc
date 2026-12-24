@@ -16,3 +16,4 @@ scan-report.html
 .agents/local.md
 .agents/*.local.*
 .agents/local/
+tools/*.local.txt

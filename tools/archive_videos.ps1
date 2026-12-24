@@ -1,7 +1,8 @@
 # Archive inactive/completed video folders from J:\Videos to F:\Videos\Archive
 param(
     [string]$SourceBase = "J:\Videos",
-    [string]$DestBase = "F:\Videos\Archive"
+    [string]$DestBase = "F:\Videos\Archive",
+    [string]$FolderList = (Join-Path $PSScriptRoot 'archive-folders.local.txt')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,13 +33,25 @@ function Assert-Archived($Files, [string]$SrcRoot, [string]$DstRoot, [switch]$Ha
     }
 }
 
+# Folder names are personal, so they live in a local file that Git ignores
+if (-not (Test-Path -LiteralPath $FolderList -PathType Leaf)) {
+    Write-Host "[STOPPED] Folder list not found: $FolderList" -ForegroundColor Red
+    Write-Host "Create it with one folder name per line. Lines starting with # are ignored."
+    exit 1
+}
+$archiveFolders = @(Get-Content -LiteralPath $FolderList -Encoding UTF8 |
+    ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') } | Select-Object -Unique)
+# Originals can be deleted later, so accept only direct subfolder names, never paths
+$invalid = @($archiveFolders | Where-Object { $_ -match '[\\/:*?"<>|]' -or $_.EndsWith('.') })
+if ($archiveFolders.Count -eq 0 -or $invalid.Count -gt 0) {
+    Write-Host "[STOPPED] The folder list is empty or has invalid names: $($invalid -join ', ')" -ForegroundColor Red
+    exit 1
+}
+
 if (-not (Test-Path -LiteralPath $destBase)) {
     New-Item -ItemType Directory -Path $destBase -Force | Out-Null
     Write-Host "Created destination folder: $destBase" -ForegroundColor Cyan
 }
-
-# Folders to archive
-$archiveFolders = @() # personal folder names removed from history
 
 Write-Host "================================================================================"
 Write-Host "             ARCHIVING INACTIVE VIDEO FOLDERS (J: -> F:)"

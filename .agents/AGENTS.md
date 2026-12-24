@@ -16,7 +16,7 @@ A cross-platform Java utility powered by [OSHI (Operating System and Hardware In
 - **`reboot-to-bios.cmd`**: Windows batch helper to reboot directly into motherboard UEFI firmware.
 - **`optimize-storage.cmd`**: One-click elevated script to clean obsolete pagefile paths and trigger a manual TRIM pass on NVMe C:.
 - **`setup-scratch-disk.cmd`**: Utility to reformat legacy 500GB SSD (E:) into a dedicated high-speed scratch/cache drive.
-- **`archive-videos-to-f.cmd`**: Multi-threaded Robocopy utility to offload completed video archives from J: to 18TB F: drive with integrity verification.
+- **`archive-videos-to-f.cmd`**: Multi-threaded Robocopy utility to offload completed video archives from J: to 18TB F: drive with integrity verification. Reads folder names from the untracked `tools/archive-folders.local.txt`; never commit them.
 
 ---
 
