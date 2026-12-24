@@ -21,33 +21,10 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo WARNING: This will format Drive E: (500GB) and erase all legacy files.
-echo (Your active Windows OS and all personal files are safe on NVMe C:).
-echo.
-choice /C YN /M "Are you sure you want to format Drive E: as SCRATCH?"
-if errorlevel 2 goto cancel
-if errorlevel 1 goto format
+REM Checks the drive's model and size, then asks for confirmation before formatting
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\setup_scratch_disk.ps1"
+set "RESULT=%errorlevel%"
 
-:format
-echo.
-echo Formatting Drive E: as NTFS with label 'SCRATCH'...
-powershell -NoProfile -Command "& { Format-Volume -DriveLetter E -FileSystem NTFS -NewFileSystemLabel 'SCRATCH' -Confirm:$false; Write-Host '  [OK] Drive E: successfully formatted as SCRATCH' -ForegroundColor Green }"
-
-echo.
-echo Creating dedicated scratch and cache folders on E:\...
-powershell -NoProfile -Command "New-Item -ItemType Directory -Path 'E:\DaVinci_Cache', 'E:\Adobe_Scratch', 'E:\Temp_Downloads', 'E:\Build_Cache' -Force | ForEach-Object { Write-Host ('  [OK] Ready: ' + $_.FullName) -ForegroundColor Cyan }"
-
-echo.
-echo ================================================================================
-echo Drive E:\ is now ready for dedicated high-speed scratch and cache use!
-echo ================================================================================
 echo.
 pause
-goto end
-
-:cancel
-echo.
-echo Formatting cancelled. Drive E: was not modified.
-pause
-
-:end
+exit /b %RESULT%

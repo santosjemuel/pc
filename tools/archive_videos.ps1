@@ -1,8 +1,38 @@
 # Archive inactive/completed video folders from J:\Videos to F:\Videos\Archive
-$sourceBase = "J:\Videos"
-$destBase = "F:\Videos\Archive"
+param(
+    [string]$SourceBase = "J:\Videos",
+    [string]$DestBase = "F:\Videos\Archive"
+)
 
-if (-not (Test-Path $destBase)) {
+$ErrorActionPreference = 'Stop'
+
+# Lists every file under a folder. Any unreadable item throws, so nothing is silently missed.
+function Get-SourceFiles([string]$Root) {
+    $items = @(Get-ChildItem -LiteralPath $Root -Recurse -Force)
+    $links = @($items | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })
+    if ($links.Count -gt 0) { throw "Contains a link or cloud placeholder: $($links[0].FullName)" }
+    $items | Where-Object { -not $_.PSIsContainer }
+}
+
+function Get-ArchivePath([string]$FilePath, [string]$SrcRoot, [string]$DstRoot) {
+    Join-Path $DstRoot $FilePath.Substring($SrcRoot.Length).TrimStart('\', '/')
+}
+
+# Throws unless every source file has an archived copy of the same size (and content, with -Hash).
+function Assert-Archived($Files, [string]$SrcRoot, [string]$DstRoot, [switch]$Hash) {
+    foreach ($file in $Files) {
+        $copy = Get-ArchivePath $file.FullName $SrcRoot $DstRoot
+        if (-not (Test-Path -LiteralPath $copy -PathType Leaf)) { throw "Missing from archive: $copy" }
+        if ((Get-Item -LiteralPath $copy -Force).Length -ne $file.Length) { throw "Size differs: $copy" }
+        if ($Hash) {
+            $a = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            $b = (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash
+            if (-not $a -or $a -ne $b) { throw "Content differs: $copy" }
+        }
+    }
+}
+
+if (-not (Test-Path -LiteralPath $destBase)) {
     New-Item -ItemType Directory -Path $destBase -Force | Out-Null
     Write-Host "Created destination folder: $destBase" -ForegroundColor Cyan
 }
@@ -26,7 +56,7 @@ foreach ($folderName in $archiveFolders) {
     $src = Join-Path $sourceBase $folderName
     $dst = Join-Path $destBase $folderName
 
-    if (-not (Test-Path $src)) {
+    if (-not (Test-Path -LiteralPath $src)) {
         Write-Host "Skipping '$folderName' (does not exist on source)" -ForegroundColor Yellow
         continue
     }
@@ -34,37 +64,77 @@ foreach ($folderName in $archiveFolders) {
     Write-Host "`n>>> Processing: $folderName ..." -ForegroundColor Green
     
     # Use Robocopy for high-speed multi-threaded transfer with resume capability
-    & robocopy $src $dst /E /R:2 /W:2 /MT:8 /NP
+    & robocopy $src $dst /E /XJ /R:2 /W:2 /MT:8 /NP
+    if ($LASTEXITCODE -ge 8) {
+        Write-Host "  [FAILED] Robocopy reported errors (exit code $LASTEXITCODE)" -ForegroundColor Red
+        continue
+    }
 
-    # Verify folder size match
-    $srcSize = (Get-ChildItem -Path $src -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-    $dstSize = (Get-ChildItem -Path $dst -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-
-    $srcGB = [math]::Round($srcSize / 1GB, 2)
-    $dstGB = [math]::Round($dstSize / 1GB, 2)
-
-    if ($srcSize -eq $dstSize -and $srcSize -gt 0) {
-        Write-Host "  [VERIFIED] Size match: Source=$srcGB GB, Destination=$dstGB GB" -ForegroundColor Green
+    try {
+        $srcRoot = (Get-Item -LiteralPath $src -Force).FullName
+        $files = @(Get-SourceFiles $srcRoot)
+        Assert-Archived $files $srcRoot $dst
+        Write-Host "  [COPIED] All $($files.Count) files present with matching sizes" -ForegroundColor Green
         $completedFolders += $folderName
-    } else {
-        Write-Host "  [WARNING] Size mismatch: Source=$srcGB GB, Destination=$dstGB GB" -ForegroundColor Red
+    } catch {
+        Write-Host "  [WARNING] $($_.Exception.Message)" -ForegroundColor Red
     }
 }
 
 Write-Host "`n================================================================================"
-Write-Host "Transfer completed for $($completedFolders.Count) of $($archiveFolders.Count) folders."
+Write-Host "Copied and size-checked $($completedFolders.Count) of $($archiveFolders.Count) folders."
 Write-Host "================================================================================"
 
-Write-Host "`nWould you like to delete the source folders from J:\Videos to reclaim disk space? (y/n)"
-$answer = Read-Host
-
-if ($answer -eq 'y' -or $answer -eq 'Y') {
-    foreach ($folderName in $completedFolders) {
-        $src = Join-Path $sourceBase $folderName
-        Write-Host "Removing from J:\: $folderName ..." -ForegroundColor Yellow
-        Remove-Item -Path $src -Recurse -Force -ErrorAction SilentlyContinue
-    }
-    Write-Host "Source folders deleted. Space on J:\ successfully reclaimed!" -ForegroundColor Green
-} else {
-    Write-Host "Source folders preserved on J:\. You can manually delete them after inspecting F:\." -ForegroundColor Cyan
+if ($completedFolders.Count -eq 0) {
+    Write-Host "No folders are eligible for deletion."
+    exit 1
 }
+
+Write-Host "`nDelete the originals of these folders from ${sourceBase}?"
+$completedFolders | ForEach-Object { Write-Host "  - $_" }
+Write-Host "Each folder is first compared by SHA-256, which reads every file on both drives and can take hours."
+if ((Read-Host "Type DELETE to continue, or anything else to keep the originals") -cne 'DELETE') {
+    Write-Host "Originals kept on $sourceBase." -ForegroundColor Cyan
+    exit 0
+}
+
+$problems = 0
+foreach ($folderName in $completedFolders) {
+    $src = Join-Path $sourceBase $folderName
+    $dst = Join-Path $destBase $folderName
+    Write-Host "`nVerifying contents: $folderName ..."
+    $deleted = 0
+    try {
+        $srcRoot = (Get-Item -LiteralPath $src -Force).FullName
+        $files = @(Get-SourceFiles $srcRoot)
+        Assert-Archived $files $srcRoot $dst -Hash
+
+        # Delete only the files just verified, so anything added meanwhile survives
+        foreach ($file in $files) {
+            $now = Get-Item -LiteralPath $file.FullName -Force
+            if ($now.Length -ne $file.Length -or $now.LastWriteTimeUtc -ne $file.LastWriteTimeUtc) {
+                throw "Changed during verification: $($file.FullName)"
+            }
+            Remove-Item -LiteralPath $file.FullName -Force
+            $deleted++
+        }
+
+        # Remove folders deepest first; a folder that is not empty raises an error
+        Get-ChildItem -LiteralPath $srcRoot -Recurse -Force -Directory |
+            Sort-Object { $_.FullName.Length } -Descending |
+            ForEach-Object { [IO.Directory]::Delete($_.FullName, $false) }
+        [IO.Directory]::Delete($srcRoot, $false)
+        Write-Host "  [OK] Verified and deleted $deleted files" -ForegroundColor Green
+    } catch {
+        $problems++
+        Write-Host "  [STOPPED] $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "  $deleted verified files were deleted; everything else in this folder was kept." -ForegroundColor Yellow
+    }
+}
+
+if ($problems -gt 0) {
+    Write-Host "`n$problems folder(s) were not fully removed. See the messages above." -ForegroundColor Red
+    exit 1
+}
+Write-Host "`nAll originals verified and deleted." -ForegroundColor Green
+exit 0
