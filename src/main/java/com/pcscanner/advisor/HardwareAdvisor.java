@@ -9,6 +9,7 @@ import oshi.software.os.OSFileStore;
 import oshi.software.os.OperatingSystem;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class HardwareAdvisor {
@@ -37,7 +38,7 @@ public class HardwareAdvisor {
         checkMemoryXmpStatus(cpu, memory, mbModel, advisories);
 
         // 3. Storage Free Space & Volume Capacity Check (e.g. C: Drive low space)
-        checkVolumeSpace(os, advisories);
+        checkVolumeSpace(os.getFileSystem().getFileStores(), advisories);
 
         // 4. Storage Expansion: Available Motherboard M.2 and SATA Slots
         checkStorageExpansion(mbModel, disks, advisories);
@@ -125,8 +126,9 @@ public class HardwareAdvisor {
         }
     }
 
-    private static void checkVolumeSpace(OperatingSystem os, List<Advisory> advisories) {
-        List<OSFileStore> stores = os.getFileSystem().getFileStores();
+    private static final double LOW_SPACE_RATIO = 0.15;
+
+    static void checkVolumeSpace(List<OSFileStore> stores, List<Advisory> advisories) {
         for (OSFileStore store : stores) {
             long total = store.getTotalSpace();
             long usable = store.getUsableSpace();
@@ -136,17 +138,41 @@ public class HardwareAdvisor {
             String mount = store.getMount();
 
             // Check if C: or primary system partition is low on space (< 15% free)
-            if (mount != null && mount.toUpperCase().startsWith("C:") && freeRatio < 0.15) {
+            if (mount != null && mount.toUpperCase().startsWith("C:") && freeRatio < LOW_SPACE_RATIO) {
                 advisories.add(new Advisory(
                         Advisory.Severity.WARNING,
                         Advisory.Category.STORAGE,
                         String.format("Low Free Space on Windows OS Drive (%s - %s Free)", mount, FormatUtils.formatPercentage(freeRatio)),
                         String.format("Your primary operating system drive (%s) only has %s free space remaining out of %s (%s utilized). SSD performance, background TRIM wear leveling, and Windows swap files degrade when free space falls below 10%%–15%%.",
                                 mount, FormatUtils.formatBytes(usable), FormatUtils.formatBytes(total), FormatUtils.formatPercentage(1.0 - freeRatio)),
-                        "Relocate large files, media folders, or game libraries from C: onto your 2TB NVMe SSD (I: drive, ~1.34 TB free) or 4TB SSD (J: drive, ~1.00 TB free) to keep C: below 80% capacity and maintain peak SSD write endurance."
+                        relocationAdvice(stores)
                 ));
             }
         }
+    }
+
+    /** Suggests up to two other internal/fixed volumes that currently have the most free space. */
+    private static String relocationAdvice(List<OSFileStore> stores) {
+        List<OSFileStore> targets = new ArrayList<>();
+        for (OSFileStore store : stores) {
+            String mount = store.getMount();
+            boolean otherDrive = mount != null && mount.matches("(?i)[ABD-Z]:.*");
+            if (otherDrive && "Fixed drive".equalsIgnoreCase(store.getDescription()) && store.getTotalSpace() > 0
+                    && (double) store.getUsableSpace() / store.getTotalSpace() >= LOW_SPACE_RATIO) {
+                targets.add(store);
+            }
+        }
+        if (targets.isEmpty()) {
+            return "Remove unneeded files from C: or add storage. No other fixed drive with enough free space was detected.";
+        }
+
+        targets.sort(Comparator.comparingLong(OSFileStore::getUsableSpace).reversed());
+        List<String> names = new ArrayList<>();
+        for (OSFileStore target : targets.subList(0, Math.min(2, targets.size()))) {
+            names.add(String.format("%s (%s free)", target.getMount(), FormatUtils.formatBytes(target.getUsableSpace())));
+        }
+        return "Relocate large files, media folders, or game libraries from C: to " + String.join(" or ", names)
+                + " to keep C: below 80% capacity. Prefer an SSD for games and applications.";
     }
 
     private static void checkStorageExpansion(String mbModel, List<HWDiskStore> disks, List<Advisory> advisories) {
@@ -234,7 +260,7 @@ public class HardwareAdvisor {
                     Advisory.Category.STORAGE,
                     "Legacy SATA Port Consolidation Opportunity (Samsung 850 EVO 500GB)",
                     "You have a 500GB Samsung 850 EVO SATA SSD occupying one of your four motherboard SATA ports. As smaller SATA SSDs age, consolidating them onto a high-capacity NVMe drive frees up physical SATA headers and eliminates SATA data/power cabling inside your case.",
-                    "Consider migrating older small-capacity SATA drives into a single partition on your 2TB/4TB SSDs to free up SATA ports for ultra-high-capacity mass storage HDDs."
+                    "Consider migrating older small-capacity SATA drives into a single partition on a larger SSD to free up SATA ports for ultra-high-capacity mass storage HDDs."
             ));
         }
     }

@@ -13,7 +13,7 @@ Built with Java and powered by [OSHI (Operating System and Hardware Information)
 - [Architecture & Modules](#architecture--modules)
 - [Prerequisites](#prerequisites)
 - [Getting Started](#getting-started)
-  - [Run with Bundled Maven Wrapper (Windows)](#run-with-bundled-maven-wrapper-windows)
+  - [Run with Maven Wrapper (Windows)](#run-with-maven-wrapper-windows)
   - [Run with Standard Maven](#run-with-standard-maven)
   - [Build Standalone JAR](#build-standalone-jar)
 - [Sample Output](#sample-output)
@@ -59,7 +59,8 @@ pc/
 ├── archive-videos-to-f.cmd                     # Multi-threaded verified video archive offloader (J: -> F:)
 ├── pom.xml                                     # Project metadata, dependencies, and plugins
 ├── tools/
-│   └── apache-maven-3.9.9/                     # Embedded Maven installation
+│   ├── get_maven.ps1                           # Downloads and verifies Maven on first use
+│   └── apache-maven-3.9.9/                     # Local Maven copy (downloaded, not in Git)
 └── src/main/java/com/pcscanner/
     ├── Main.java                               # Entrypoint: coordinates scanners, dual capture & reports
     ├── advisor/
@@ -99,15 +100,15 @@ Every scan automatically exports formatted reports to the `output/` directory (w
 ## Prerequisites
 
 - **Java Development Kit (JDK)**: Java 8 or newer (compatible with Java 8, 11, 17, 21, and latest).
-- **Maven**: Version 3.6+ (or use the pre-configured `mvnw.cmd` wrapper and bundled Maven distribution).
+- **Maven**: Version 3.6+ (or use the pre-configured `mvnw.cmd` wrapper, which downloads Maven 3.9.9 on first use).
 
 ---
 
 ## Getting Started
 
-### Run with Bundled Maven Wrapper (Windows)
+### Run with Maven Wrapper (Windows)
 
-The repository includes a ready-to-run wrapper `mvnw.cmd` configured to locate your local JDK and use the included Maven binaries:
+The repository includes a ready-to-run wrapper `mvnw.cmd` that uses `JAVA_HOME` if set, otherwise looks for an installed JDK. On first use it downloads Maven 3.9.9 into `tools/` and verifies its checksum:
 
 ```cmd
 mvnw.cmd clean compile exec:java
@@ -138,13 +139,17 @@ mvn clean compile exec:java
 
 ### Build Standalone JAR
 
-To package the project into a JAR archive:
+To run the tests and package the project with its dependencies into one JAR:
 
 ```bash
 mvn clean package
 ```
 
-The compiled JAR file will be located at `target/pc-hardware-scanner-1.0.0.jar`.
+The compiled JAR file will be located at `target/pc-hardware-scanner-1.0.0.jar`. It needs only Java to run:
+
+```bash
+java -jar target/pc-hardware-scanner-1.0.0.jar
+```
 
 ---
 

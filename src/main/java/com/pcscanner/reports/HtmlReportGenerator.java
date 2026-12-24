@@ -301,6 +301,8 @@ public class HtmlReportGenerator {
         html.append("    .tag-sata { background: rgba(148, 163, 184, 0.2); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.4); }\n");
         html.append("    .tag-usb { background: rgba(251, 191, 36, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.4); }\n");
         html.append("    .tag-ok { background: rgba(52, 211, 153, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.4); }\n");
+        html.append("    .tag-bad { background: rgba(239, 68, 68, 0.2); color: #ef4444; }\n");
+        html.append("    .tag-unknown { background: rgba(148, 163, 184, 0.2); color: #94a3b8; }\n");
         html.append("    .progress-bar-container {\n");
         html.append("      background: #1e293b;\n");
         html.append("      border-radius: 9999px;\n");
@@ -606,7 +608,7 @@ public class HtmlReportGenerator {
                     .append(escape(disk.getSerial())).append("</span></td>\n");
                 html.append("          <td><span class=\"tag ").append(busTagClass).append("\">")
                     .append(escape(info.getBusType())).append("</span></td>\n");
-                html.append("          <td><span class=\"tag tag-ok\">")
+                html.append("          <td><span class=\"tag ").append(healthTagClass(info.getHealthStatus())).append("\">")
                     .append(escape(info.getHealthStatus())).append("</span></td>\n");
                 html.append("          <td><strong>").append(FormatUtils.formatBytes(disk.getSize())).append("</strong></td>\n");
                 html.append("          <td>").append(disk.getReads()).append("<br><span style=\"color:var(--text-muted); font-size:0.8rem;\">(")
@@ -695,6 +697,12 @@ public class HtmlReportGenerator {
         sb.append("          <td class=\"label-cell\">").append(escape(label)).append("</td>\n");
         sb.append("          <td class=\"value-cell\">").append(escape(value)).append("</td>\n");
         sb.append("        </tr>\n");
+    }
+
+    static String healthTagClass(String healthStatus) {
+        if ("Healthy".equalsIgnoreCase(healthStatus)) return "tag-ok";
+        if ("Unknown".equalsIgnoreCase(healthStatus)) return "tag-unknown";
+        return "tag-bad";
     }
 
     private static String escape(String input) {

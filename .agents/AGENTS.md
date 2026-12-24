@@ -12,7 +12,7 @@ A cross-platform Java utility powered by [OSHI (Operating System and Hardware In
 - **`src/main/java/com/pcscanner/advisor/`**: Rule-based hardware advisory engine evaluating memory XMP profiles, M.2 storage expansion, spinning HDD bottlenecks, and SSD wear.
 - **`src/main/java/com/pcscanner/reports/`**: Report generators producing dual outputs (plain terminal ASCII report and responsive, self-contained HTML dashboard).
 - **`src/main/java/com/pcscanner/utils/`**: Utilities for system formatting, metric parsing, and Windows PowerShell CIM/WMI metadata resolution (e.g., bus interfaces and SMART health).
-- **`tools/`**: Bundled portable Maven installation for environments without system-wide Maven.
+- **`tools/`**: PowerShell helpers, plus a local Maven copy that `mvnw.cmd` downloads on first use (not in Git).
 - **`reboot-to-bios.cmd`**: Windows batch helper to reboot directly into motherboard UEFI firmware.
 - **`optimize-storage.cmd`**: One-click elevated script to clean obsolete pagefile paths and trigger a manual TRIM pass on NVMe C:.
 - **`setup-scratch-disk.cmd`**: Utility to reformat legacy 500GB SSD (E:) into a dedicated high-speed scratch/cache drive.

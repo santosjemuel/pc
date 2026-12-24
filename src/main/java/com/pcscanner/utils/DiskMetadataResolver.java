@@ -68,7 +68,7 @@ public class DiskMetadataResolver {
 
     public static DiskInfo resolve(String modelName) {
         if (modelName == null || modelName.trim().isEmpty()) {
-            return new DiskInfo("Unknown", "OK");
+            return new DiskInfo("Unknown", "Unknown");
         }
 
         Map<String, DiskInfo> map = getPhysicalDiskMap();
@@ -90,6 +90,7 @@ public class DiskMetadataResolver {
             fallbackBus = "USB";
         }
 
-        return new DiskInfo(fallbackBus, "Healthy");
+        // Health cannot be inferred from the model name, so never claim the drive is healthy
+        return new DiskInfo(fallbackBus, "Unknown");
     }
 }
